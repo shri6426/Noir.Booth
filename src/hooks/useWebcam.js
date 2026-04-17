@@ -12,22 +12,43 @@ export function useWebcam() {
 
   const startCamera = useCallback(async () => {
     try {
+      setError(null);
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 960 }, facingMode: 'user' },
+        video: { 
+          width: { ideal: 1280 }, 
+          height: { ideal: 720 }, // 16:9 is more common for laptops
+          facingMode: 'user' 
+        },
         audio: false,
       });
+      
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        videoRef.current.onloadedmetadata = () => {
-          videoRef.current.play();
+        
+        // Use a more robust check for video readiness
+        const handleReady = () => {
+          videoRef.current.play().catch(() => {});
           setReady(true);
         };
+
+        if (videoRef.current.readyState >= 2) {
+          handleReady();
+        } else {
+          videoRef.current.onloadeddata = handleReady;
+          videoRef.current.onloadedmetadata = handleReady;
+        }
+
+        // Final fallback to ensure 'ready' doesn't hang
+        setTimeout(() => {
+          if (streamRef.current && !ready) setReady(true);
+        }, 1500);
       }
     } catch (err) {
-      setError(err.message || 'Camera access denied');
+      console.error('Webcam error:', err);
+      setError(err.message || 'Camera access denied or device not found');
     }
-  }, []);
+  }, [ready]);
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {

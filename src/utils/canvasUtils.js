@@ -92,11 +92,32 @@ export async function mergeStrip(photos, filter = 'none', frameId = 'none') {
     const img = await loadImg(photos[i]);
     const y = TOP_PAD + i * (PHOTO_H + BORDER) + BORDER;
 
+    // Calculate crop for "cover" effect (centered)
+    const sourceW = img.width;
+    const sourceH = img.height;
+    const targetRatio = PHOTO_W / PHOTO_H;
+    const sourceRatio = sourceW / sourceH;
+
+    let sx, sy, sWidth, sHeight;
+    if (sourceRatio > targetRatio) {
+      // Source is wider, crop sides
+      sWidth = sourceH * targetRatio;
+      sHeight = sourceH;
+      sx = (sourceW - sWidth) / 2;
+      sy = 0;
+    } else {
+      // Source is taller, crop top/bottom
+      sWidth = sourceW;
+      sHeight = sourceW / targetRatio;
+      sx = 0;
+      sy = (sourceH - sHeight) / 2;
+    }
+
     // Photo shadow
     ctx.shadowColor = 'rgba(0,0,0,0.4)';
     ctx.shadowBlur = 8;
     ctx.shadowOffsetY = 4;
-    ctx.drawImage(img, PADDING, y, PHOTO_W, PHOTO_H);
+    ctx.drawImage(img, sx, sy, sWidth, sHeight, PADDING, y, PHOTO_W, PHOTO_H);
     ctx.shadowColor = 'transparent';
     ctx.shadowBlur = 0;
     ctx.shadowOffsetY = 0;

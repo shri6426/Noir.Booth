@@ -129,6 +129,14 @@ export default function Camera({
         </div>
       )}
 
+      {/* Loading state */}
+      {!ready && !error && (
+        <div className="camera-loading">
+          <div className="spinner" />
+          <p>Initializing Lens...</p>
+        </div>
+      )}
+
       {/* Shot indicators */}
       {(isCounting || state === STATES.CAPTURING) && (
         <div className="shot-indicators">
