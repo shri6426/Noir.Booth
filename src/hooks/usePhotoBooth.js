@@ -61,10 +61,17 @@ export function usePhotoBooth(videoRef, filter, stickersRef) {
       triggerFlash();
       playShutterSound();
 
+      const rect = videoRef.current ? videoRef.current.getBoundingClientRect() : null;
+      const displayWidth = rect ? rect.width : 640;
+      const displayHeight = rect ? rect.height : 480;
+
       const dataUrl = captureFrame(
         videoRef.current,
         filter,
-        stickersRef.current || []
+        stickersRef.current || [],
+        true,
+        displayWidth,
+        displayHeight
       );
       captured.push(dataUrl);
       setPhotos([...captured]);

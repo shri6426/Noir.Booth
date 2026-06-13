@@ -14,43 +14,79 @@ export const FILTERS = {
  * Capture a single frame from a video element to a canvas data URL.
  * Applies CSS-style filter via canvas filter property.
  */
-export function captureFrame(videoEl, filter = 'none', stickers = [], videoMirror = true) {
+export function captureFrame(
+  videoEl,
+  filter = 'none',
+  stickers = [],
+  videoMirror = true,
+  displayWidth = 640,
+  displayHeight = 480
+) {
   const canvas = document.createElement('canvas');
   const W = videoEl.videoWidth || 640;
   const H = videoEl.videoHeight || 480;
-  canvas.width = W;
-  canvas.height = H;
+
+  // Crop to match the display aspect ratio (preview aspect ratio)
+  const displayRatio = displayWidth / displayHeight;
+  const videoRatio = W / H;
+
+  let sx, sy, sWidth, sHeight;
+  if (videoRatio > displayRatio) {
+    // Video is wider, crop sides
+    sWidth = H * displayRatio;
+    sHeight = H;
+    sx = (W - sWidth) / 2;
+    sy = 0;
+  } else {
+    // Video is taller, crop top/bottom
+    sWidth = W;
+    sHeight = W / displayRatio;
+    sx = 0;
+    sy = (H - sHeight) / 2;
+  }
+
+  canvas.width = sWidth;
+  canvas.height = sHeight;
   const ctx = canvas.getContext('2d');
 
   // Mirror the video (selfie mode)
   if (videoMirror) {
-    ctx.translate(W, 0);
+    ctx.translate(sWidth, 0);
     ctx.scale(-1, 1);
   }
 
   ctx.filter = FILTERS[filter] || '';
-  ctx.drawImage(videoEl, 0, 0, W, H);
+  ctx.drawImage(videoEl, sx, sy, sWidth, sHeight, 0, 0, sWidth, sHeight);
 
-  // Reset transform for stickers (stickers are in mirrored coords already)
+  // Reset transform for stickers
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.filter = 'none';
 
   // Draw stickers onto captured frame
-  stickers.forEach(({ imgEl, x, y, width, height, rotation = 0 }) => {
-    if (!imgEl) return;
-    const cx = x + width / 2;
-    const cy = y + height / 2;
+  stickers.forEach((sticker) => {
+    const { emoji, x, y, size = 48, rotation = 0 } = sticker;
+    if (!emoji) return;
+
+    // Scale position and size to canvas dimensions
+    const displaySize = size;
+    const cx_display = x + displaySize / 2;
+    const cy_display = y + displaySize / 2;
+
+    const scale = canvas.width / displayWidth;
+
+    const cx_canvas = cx_display * scale;
+    const cy_canvas = cy_display * scale;
+    const size_canvas = displaySize * scale;
+
     ctx.save();
-    ctx.translate(cx, cy);
+    ctx.translate(cx_canvas, cy_canvas);
     ctx.rotate((rotation * Math.PI) / 180);
-    
-    // Mirror x coordinate for sticker position when video is mirrored
-    const mirroredX = videoMirror ? W - cx : cx;
-    ctx.restore();
-    ctx.save();
-    ctx.translate(videoMirror ? W - (x + width / 2) : cx, cy);
-    ctx.rotate((rotation * Math.PI) / 180);
-    ctx.drawImage(imgEl, -width / 2, -height / 2, width, height);
+
+    ctx.font = `${size_canvas}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(emoji, 0, 0);
+
     ctx.restore();
   });
 
